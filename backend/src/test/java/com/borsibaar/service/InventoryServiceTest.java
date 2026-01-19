@@ -201,12 +201,15 @@ class InventoryServiceTest {
         // inventories map to products with base prices
         Inventory inv1 = new Inventory(); inv1.setId(11L); inv1.setProductId(101L);
         Inventory inv2 = new Inventory(); inv2.setId(12L); inv2.setProductId(102L);
-        when(inventoryRepository.findById(11L)).thenReturn(Optional.of(inv1));
-        when(inventoryRepository.findById(12L)).thenReturn(Optional.of(inv2));
+
+        // findallbyid
+        when(inventoryRepository.findAllById(anySet())).thenReturn(List.of(inv1, inv2));
+
         Product p1 = new Product(); p1.setId(101L); p1.setBasePrice(new BigDecimal("3.00"));
         Product p2 = new Product(); p2.setId(102L); p2.setBasePrice(new BigDecimal("5.00"));
-        when(productRepository.findById(101L)).thenReturn(Optional.of(p1));
-        when(productRepository.findById(102L)).thenReturn(Optional.of(p2));
+
+        // findAllById
+        when(productRepository.findAllById(anySet())).thenReturn(List.of(p1, p2));
 
         User user = new User(); user.setId(uid); user.setName("Bob"); user.setEmail("b@c.d");
         when(userRepository.findAllById(anyList())).thenReturn(List.of(user));
@@ -232,12 +235,15 @@ class InventoryServiceTest {
 
         Inventory inv1 = new Inventory(); inv1.setId(11L); inv1.setProductId(101L);
         Inventory inv2 = new Inventory(); inv2.setId(12L); inv2.setProductId(102L);
-        when(inventoryRepository.findById(11L)).thenReturn(Optional.of(inv1));
-        when(inventoryRepository.findById(12L)).thenReturn(Optional.of(inv2));
+
+        // findallbyid
+        when(inventoryRepository.findAllById(anySet())).thenReturn(List.of(inv1, inv2));
+
         Product p1 = new Product(); p1.setId(101L); p1.setBasePrice(new BigDecimal("3.00"));
         Product p2 = new Product(); p2.setId(102L); p2.setBasePrice(new BigDecimal("5.00"));
-        when(productRepository.findById(101L)).thenReturn(Optional.of(p1));
-        when(productRepository.findById(102L)).thenReturn(Optional.of(p2));
+
+        // findallbyid
+        when(productRepository.findAllById(anySet())).thenReturn(List.of(p1, p2));
 
         BarStation station = new BarStation(); station.setId(stationId); station.setName("Main");
         when(barStationRepository.findAllById(anyList())).thenReturn(List.of(station));

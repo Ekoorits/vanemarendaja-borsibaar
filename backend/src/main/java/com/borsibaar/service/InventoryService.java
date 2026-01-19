@@ -301,6 +301,9 @@ public class InventoryService {
         List<InventoryTransaction> saleTransactions = inventoryTransactionRepository
                 .findSaleTransactionsByOrganizationId(organizationId);
 
+         // Pre-fetch prices for all relevant inventories involved in these transactions
+        Map<Long, BigDecimal> inventoryPriceMap = getProductPriceMap(saleTransactions);
+
         // Group transactions by user and station
         Map<String, List<InventoryTransaction>> transactionsByUserAndStation = saleTransactions.stream()
                 .filter(t -> t.getCreatedBy() != null)
@@ -356,7 +359,7 @@ public class InventoryService {
                             .count();
 
                     // Calculate total revenue by getting all products and their prices
-                    BigDecimal totalRevenue = calculateTotalRevenue(userStationTransactions);
+                    BigDecimal totalRevenue = calculateTotalRevenue(userStationTransactions, inventoryPriceMap);
 
                     return new UserSalesStatsResponseDto(
                             userId.toString(),
@@ -377,6 +380,9 @@ public class InventoryService {
         // Get all sale transactions for the organization
         List<InventoryTransaction> saleTransactions = inventoryTransactionRepository
                 .findSaleTransactionsByOrganizationId(organizationId);
+
+        // Pre-fetch prices
+        Map<Long, BigDecimal> inventoryPriceMap = getProductPriceMap(saleTransactions);
 
         // Group transactions by station
         Map<Long, List<InventoryTransaction>> transactionsByStation = saleTransactions.stream()
@@ -406,7 +412,7 @@ public class InventoryService {
                             .count();
 
                     // Calculate total revenue by getting all products and their prices
-                    BigDecimal totalRevenue = calculateTotalRevenue(stationTransactions);
+                    BigDecimal totalRevenue = calculateTotalRevenue(stationTransactions, inventoryPriceMap);
 
                     return new StationSalesStatsResponseDto(
                             stationId,
@@ -455,26 +461,50 @@ public class InventoryService {
     }
 
 
-    private BigDecimal calculateTotalRevenue(List<InventoryTransaction> userStationTransactions) {
+    private BigDecimal calculateTotalRevenue(List<InventoryTransaction> userStationTransactions, Map<Long, BigDecimal> priceMap) {
         return userStationTransactions.stream()
                 .map(transaction -> {
                     // Get inventory to find product
-                    return inventoryRepository
-                            .findById(transaction.getInventoryId())
-                            .flatMap(inventory -> productRepository
-                                    .findById(inventory
-                                            .getProductId()))
-                            .map(product -> {
-                                // Calculate revenue for this
-                                // transaction
-                                BigDecimal quantitySold = transaction
-                                        .getQuantityChange()
-                                        .abs();
-                                return product.getBasePrice()
-                                        .multiply(quantitySold);
-                            })
-                            .orElse(BigDecimal.ZERO);
+                    BigDecimal price = priceMap.getOrDefault(transaction.getInventoryId(), BigDecimal.ZERO);
+
+                    BigDecimal quantitySold = transaction.getQuantityChange().abs();
+                    return price.multiply(quantitySold);
                 })
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
+
+    private Map<Long, BigDecimal> getProductPriceMap(List<InventoryTransaction> transactions) {
+        // Collect all unique Inventory IDs from transactions
+        Set<Long> inventoryIds = transactions.stream()
+                .map(InventoryTransaction::getInventoryId)
+                .collect(Collectors.toSet());
+
+        // Batch fetch all Inventroies in on query
+        List<Inventory> inventories = inventoryRepository.findAllById(inventoryIds);
+
+        // Collect all unique Product IDs from the fetched inventories
+        Set<Long> productIds = inventories.stream()
+                .map(Inventory::getProductId)
+                .collect(Collectors.toSet());
+
+        // Batch fets all Products in one query
+        List<Product> products = productRepository.findAllById(productIds);
+
+        // Create a Map of Inventory ID -> Product price for instant lookup
+        Map<Long, BigDecimal> priceMap = new HashMap<>();
+
+        // Helper map to look up Product by ID
+        Map<Long, Product> productMap = products.stream()
+                .collect(Collectors.toMap(Product::getId, p -> p));
+
+        for (Inventory inventory : inventories) {
+            Product product = productMap.get(inventory.getProductId());
+            if (product != null) {
+                priceMap.put(inventory.getId(), product.getBasePrice());
+            }
+        }
+
+        return priceMap;
+    }
+
 }
