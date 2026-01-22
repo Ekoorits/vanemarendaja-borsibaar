@@ -2,6 +2,8 @@ backend/.env
 .env
 .idea/
 
+./gemini_teachings
+
 .vscode/
 
 # SSL certificates (copied during deployment, not committed)
